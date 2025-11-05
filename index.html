@@ -1,0 +1,194 @@
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="text/javascript" src="jquery.js"></script>
+    <script type="text/javascript" src="turn.js"></script>
+    <script type="text/javascript" src="config.js"></script>
+
+    <link id="favicon" rel="shortcut icon" href="farmatodo.png">
+    <link rel="icon" href="farmatodo.png">
+    <link rel="apple-touch-icon" href="farmatodo.png">
+    <title>Promociones Farmatodo</title>
+</head>
+
+<body>
+    <div class="logo-container">
+        <a href="https://www.farmatodo.com.mx/">
+            <img src="image.png" alt="icono" class="icono pulse-icon">
+        </a>  
+    </div>
+
+    <div class="container"> 
+        <div>       
+            <div class="flipbook" id="flipbook"></div>
+            <div class="folio-buttons" id="folio-buttons"></div>
+            <div class="touch-zone left"></div>
+            <div class="touch-zone right"></div>
+            
+            <div class="controls">
+                <button id="prev" class="prev-btn">&#8249;</button>
+                <button id="next" class="next-btn">&#8250;</button>
+            </div>
+
+            <div id="divDeslizar" class="indicador">
+                <label>Desliza para descubrir más</label>
+            </div>
+        </div>
+    </div>
+
+<script>
+$(window).ready(function () {
+    const $flipbook = $('#flipbook');
+    const $folioButtonsContainer = $('#folio-buttons');
+
+    // Crear páginas dinámicamente
+    IMAGENES.forEach((src, i) => {
+        const div = $('<div></div>');
+        const img = $('<img>').attr('src', src).attr('alt', `Página ${i+1}`);
+        div.append(img);
+        $flipbook.append(div);
+    });
+
+    //  Crear botones dinámicamente
+    BOTONES.forEach(b => {  
+        const btn = $('<button></button>').addClass('folio-button').attr('data-page', b.page).text(b.text);
+            btn.on('click', () => window.location.href = b.url);
+            
+            // 🔸 Condición para ocultar el primer botón según configuración
+            if (b.page === 1 && typeof MOSTRAR_PRIMER_BOTON !== 'undefined' && !MOSTRAR_PRIMER_BOTON) {
+                btn.hide(); // lo ocultamos
+            }
+            $folioButtonsContainer.append(btn);
+    });
+
+    //  Variables y funciones de tamaño
+    let isMobile = 0;
+    function getMagazineSize() {
+        const viewportWidth = $(window).width();
+        const viewportHeight = $(window).height();
+        isMobile = viewportWidth <= 768;
+
+        let width = 0, height = 0, display = 'double';
+        const aspectRatioSingle = 1024 / 1501;
+        const aspectRatioDouble = (1024*2) / 1501;
+
+        if (isMobile) {
+            width = viewportWidth * 0.95;
+            height = width / aspectRatioSingle;
+            display = 'single';
+            if (height > viewportHeight * 0.9) { height = viewportHeight * 0.9; width = height * aspectRatioSingle; }
+        } else {
+            width = viewportWidth * 0.9;
+            height = width / aspectRatioDouble;
+            if (height > viewportHeight * 0.9) { height = viewportHeight * 0.9; width = height * aspectRatioDouble; }
+        }
+        return { width, height, display };
+    }
+
+    function resizeMagazine() {
+        const newSize = getMagazineSize();
+        $flipbook.turn('size', newSize.width, newSize.height);
+        $flipbook.turn('display', newSize.display);
+        resizeTouchZones();
+    }
+
+    function resizeTouchZones() {
+        const offset = $flipbook.offset();
+        const width = $flipbook.outerWidth();
+        const height = $flipbook.outerHeight();
+        const zoneWidth = width / 2;
+
+        $('.touch-zone.left').css({ top: offset.top, left: offset.left, width: zoneWidth, height: height });
+        $('.touch-zone.right').css({ top: offset.top, left: offset.left + zoneWidth, width: zoneWidth, height: height });
+    }
+
+    // 🔹 3️⃣ Inicializar turn.js después de crear las páginas
+    const initialSize = getMagazineSize();
+    $flipbook.turn({
+        autoCenter: true,
+        duration: 900,
+        width: initialSize.width,
+        height: initialSize.height,
+        display: initialSize.display,
+        when: {
+            turned: function(e, page) {
+                const Paginas1 = $(this).turn('view')[0];
+                const Paginas2 = $(this).turn('view')[1];
+                $('#prev').css('visibility', Paginas1 <= 1 ? 'hidden' : 'visible');
+                $('#next').css('visibility', Paginas1 == IMAGENES.length ? 'hidden' : 'visible');
+                resizeTouchZones();
+            }
+        }
+    });
+
+    $("#prev").on("click", () => $flipbook.turn("previous"));
+    $("#next").on("click", () => $flipbook.turn("next"));
+
+    // 🔹 4️⃣ Función para posicionar botones dinámicamente
+    function posicionarBotones(view) {
+        const $buttons = $('.folio-button');
+        $buttons.hide();
+        const isMobile = window.innerWidth <= 820;
+
+        if (isMobile) {
+            const page = view && view.length ? view[0] : 1;
+            const $btn = $(`.folio-button[data-page="${page}"]`);
+
+             //  No mostrar el primer botón si está desactivado
+             if (page === 1 && typeof MOSTRAR_PRIMER_BOTON !== 'undefined' && !MOSTRAR_PRIMER_BOTON) 
+                return;
+
+            if ($btn.length) {
+                const botonConfig = BOTONES.find(b => b.page === page);
+                if(botonConfig) $btn.text(botonConfig.text);
+                $btn.css({ position: 'static', transform: 'none', display: 'inline-block' }).fadeIn(300);
+            }
+        } else {
+            if(!view || !view.length) 
+                return;
+            const flipRect = $flipbook[0].getBoundingClientRect();
+            view.forEach((page, i) => {
+                // No mostrar el primer botón si está desactivado
+                if (page === 1 && typeof MOSTRAR_PRIMER_BOTON !== 'undefined' && !MOSTRAR_PRIMER_BOTON) 
+                    return;
+
+                const $btn = $(`.folio-button[data-page="${page}"]`);
+                if($btn.length) {
+                    const botonConfig = BOTONES.find(b => b.page === page);
+                    if(botonConfig) $btn.text(botonConfig.text);
+                    const x = i===0 ? flipRect.left + flipRect.width*0.25 : flipRect.left + flipRect.width*0.75;
+                    const y = flipRect.bottom + 25;
+                    $btn.css({ position:'fixed', left:`${x}px`, top:`${y}px`, transform:'translateX(-30%)', display:'block' }).fadeIn(300);
+                }
+            });
+        }
+    }
+
+    // Posicionar botones al inicio
+    const initialView = $flipbook.turn('view') || [1];
+    posicionarBotones(initialView);
+
+    // Detectar cambio de página
+    $flipbook.bind('turned', (event, page, view) => posicionarBotones(view));
+    $(window).on('resize', () => posicionarBotones($flipbook.turn('view')));
+
+    // Teclas
+    $(window).bind('keydown', function (e) {
+        switch(e.key) {
+            case "ArrowLeft": $flipbook.turn("previous"); break;
+            case "ArrowRight": $flipbook.turn("next"); break;
+            case "Home": $flipbook.turn("page",1); break;
+            case "End": $flipbook.turn("page", IMAGENES.length); break;
+        }
+    });
+
+    // Zonas táctiles
+    document.querySelector(".touch-zone.left").addEventListener("click", () => $flipbook.turn("previous"));
+    document.querySelector(".touch-zone.right").addEventListener("click", () => $flipbook.turn("next"));
+
+});
+</script>
+</body>
+</html>
